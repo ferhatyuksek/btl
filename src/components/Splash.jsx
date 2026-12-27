@@ -1,0 +1,2 @@
+import React,{useEffect,useState} from 'react';
+export default function Splash(){const [visible,setVisible]=useState(true);useEffect(()=>{const timer=setTimeout(()=>setVisible(false),2600);return()=>clearTimeout(timer)},[]);return <div className={`splash ${visible?'show':'hide'}`} aria-hidden={!visible}><div className="splash-tree">🎄</div><div className="splash-message">SENİ SEVİYORUM<br/><em>PİSKEVİTLİ PASTAM</em></div><div className="splash-hearts">♥　✦　♥</div></div>}
