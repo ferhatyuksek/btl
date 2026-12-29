@@ -1,0 +1,21 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {SECRET_HEART_IDS,collectSecretHeart,dismissSecretHeart,readSecretHeartState,saveSecretHeartState} from '../utils/secretHearts.js';
+
+const HEARTS=SECRET_HEART_IDS;
+const MESSAGE='Yedi kalbi bulmak için ekranın her köşesine baktın.\n\nOysa benim kalbimi bulmak için aynaya bakman yeterliydi.\n\nSeni seviyorum';
+const SPOTS=['one','two','three','four','five','six','seven'];
+export default function SecretHeartHunt(){const [saved,setSaved]=useState(readSecretHeartState),[flight,setFlight]=useState(null),[reveal,setReveal]=useState(()=>{const initial=readSecretHeartState();return initial.completed&&!initial.dismissed?'static':null}),[typed,setTyped]=useState(()=>{const initial=readSecretHeartState();return initial.completed&&!initial.dismissed?MESSAGE.length:0});const tileRefs=useRef([]);const found=saved.found;
+  useEffect(()=>{if(reveal!=='sequence')return;const start=setTimeout(()=>setReveal('typing'),1650);return()=>clearTimeout(start)},[reveal]);
+  useEffect(()=>{if(reveal!=='typing')return;let count=0;const interval=setInterval(()=>{count+=1;setTyped(count);if(count>=MESSAGE.length){clearInterval(interval);setReveal('ready')}},42);return()=>clearInterval(interval)},[reveal]);
+  useEffect(()=>{if(!flight||flight.ready)return;const frame=requestAnimationFrame(()=>{const target=tileRefs.current[flight.targetIndex];if(!target){setFlight(null);return}const rect=target.getBoundingClientRect();setFlight(value=>value?{...value,ready:true,dx:rect.left+rect.width/2-value.x,dy:rect.top+rect.height/2-value.y}:null)});return()=>cancelAnimationFrame(frame)},[flight,found.length]);
+  function collect(id,event){if(saved.completed||saved.dismissed||found.includes(id))return;const rect=event.currentTarget.getBoundingClientRect();const value=collectSecretHeart(saved,id);if(value===saved)return;saveSecretHeartState(value);setSaved(value);setFlight({id,x:rect.left+rect.width/2,y:rect.top+rect.height/2,targetIndex:value.found.length-1,ready:false});if(value.completed){setTyped(0);setReveal('sequence')}}
+  function close(){const value=dismissSecretHeart(saved);saveSecretHeartState(value);setSaved(value);setReveal(null);setFlight(null)}
+  if(saved.dismissed)return null;
+  const active=!saved.completed;
+  return <>
+    {active&&HEARTS.map((id,index)=>!found.includes(id)&&<button key={id} className={`secret-heart secret-heart-${SPOTS[index]}`} aria-label="Gizli kalbi topla" onClick={event=>collect(id,event)}>♥</button>)}
+    {found.length>0&&!saved.dismissed&&<div className={`heart-collection ${saved.completed?'collection-finale':''}`} aria-label={`${found.length}/7 gizli kalp bulundu`}><div className="heart-tiles">{HEARTS.map((id,index)=><div ref={node=>tileRefs.current[index]=node} className={`heart-tile ${found.includes(id)?'collected':''} ${reveal==='sequence'?'all-glow':''}`} key={id}>{found.includes(id)&&flight?.id!==id?<span>♥</span>:<span className="tile-lock">🔒</span>}</div>)}</div><div className="heart-counter">{found.length}/7 gizli kalp bulundu</div></div>}
+    {flight&&<span key={`${flight.id}-${found.length}`} className={`flying-secret-heart ${flight.ready?'fly':''}`} style={{left:flight.x,top:flight.y,'--dx':`${flight.dx||0}px`,'--dy':`${flight.dy||0}px`}} onAnimationEnd={()=>setFlight(null)}>♥</span>}
+    {reveal&&<div className={`heart-reveal ${reveal==='static'?'static-reveal':''}`} role="dialog" aria-modal="true" aria-label="Betül için gizli kalp mesajı"><div className="reveal-lights" aria-hidden="true">{Array.from({length:18},(_,i)=><i key={i}/>)}</div><div className="gold-confetti" aria-hidden="true">{Array.from({length:56},(_,i)=><i key={i} style={{'--left':`${(i*37)%100}%`,'--delay':`${(i%13)*-.31}s`,'--duration':`${4+(i%7)*.55}s`,'--spin':`${(i%2?1:-1)*(100+i*11)}deg`}}/>)}</div><div className="formed-heart" aria-hidden="true">{Array.from({length:7},(_,i)=><span className={`formed-heart-piece piece-${i+1}`} key={i}>♥</span>)}</div><div className="love-letter"><div className="letter-sparkle">✦　❄　✦</div><p>{MESSAGE.slice(0,typed)}</p>{reveal==='ready'||reveal==='static'?<button className="button heart-close" onClick={close}>❤️ Kalbime sakladım</button>:<span className="typing-cursor" aria-hidden="true">▋</span>}</div></div>}
+  </>
+}
